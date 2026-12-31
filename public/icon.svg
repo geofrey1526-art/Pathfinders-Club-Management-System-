@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Pathfinder Club emblem">
+  <rect width="512" height="512" rx="104" fill="#14532D" />
+  <polygon points="66,106 446,106 256,435" fill="#C8102E" />
+  <polygon points="94,122 418,122 256,403" fill="#F5C400" />
+  <polygon points="142,150 370,150 256,347" fill="#C8102E" />
+  <path
+    d="M200 182 L312 182 L312 230 C312 268 286 293 256 307 C226 293 200 268 200 230 Z"
+    fill="#FFFFFF"
+    stroke="#F5C400"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <circle cx="256" cy="200" r="8" fill="#003DA5" />
+  <rect x="251" y="205" width="10" height="20" rx="3" fill="#003DA5" />
+  <rect x="230" y="221" width="52" height="11" rx="4" fill="#003DA5" />
+  <path d="M249 232 L263 232 L262 270 L256 286 L250 270 Z" fill="#003DA5" />
+</svg>

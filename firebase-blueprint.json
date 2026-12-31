@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile storing role preferences and contact details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["member", "guardian"] },
+        "phone": { "type": "string", "maxLength": 40 },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "ClubMember": {
+      "title": "ClubMember",
+      "description": "Registered Pathfinder club member record linked to pathfinder and guardian email accounts.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "classLevel": { "type": "string", "enum": ["Friend", "Companion", "Explorer", "Ranger", "Voyager", "Guide"] },
+        "unitName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "guardianName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "guardianPhone": { "type": "string", "maxLength": 40 },
+        "guardianEmail": { "type": "string", "maxLength": 160 },
+        "pathfinderEmail": { "type": "string", "maxLength": 160 },
+        "linkedEmails": { "type": "array", "description": "Bounded lowercase emails allowed to view this member account (max 4)." },
+        "active": { "type": "boolean" },
+        "joinedDate": { "type": "string", "maxLength": 20 },
+        "emergencyNotes": { "type": "string", "maxLength": 400 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "classLevel", "unitName", "guardianName", "linkedEmails", "active", "joinedDate", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "DevotionLog": {
+      "title": "DevotionLog",
+      "description": "Daily devotional entry for a Pathfinder member.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "devotionDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "scripture": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reflection": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "completed": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "devotionDate", "scripture", "reflection", "completed", "authorUid", "createdAt", "updatedAt"]
+    },
+    "BadgeRecord": {
+      "title": "BadgeRecord",
+      "description": "Honor or badge development record for a Pathfinder member.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "badgeName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["Nature", "Outdoor Industries", "Vocational", "Spiritual Growth", "Arts & Crafts", "Health & Science", "Household Arts", "Recreation"] },
+        "status": { "type": "string", "enum": ["Not Started", "In Progress", "Under Review", "Earned"] },
+        "requirementsDone": { "type": "number" },
+        "requirementsTotal": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "badgeName", "category", "status", "requirementsDone", "requirementsTotal", "notes", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "ClassProgress": {
+      "title": "ClassProgress",
+      "description": "Class curriculum requirement milestone for a Pathfinder member.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classLevel": { "type": "string", "enum": ["Friend", "Companion", "Explorer", "Ranger", "Voyager", "Guide"] },
+        "trackName": { "type": "string", "enum": ["Personal Growth", "Spiritual Discovery", "Serving Others", "Making Friends", "Health & Fitness", "Nature Study", "Outdoor Living"] },
+        "requirementTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "completed": { "type": "boolean" },
+        "verifiedByAdmin": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "classLevel", "trackName", "requirementTitle", "completed", "verifiedByAdmin", "notes", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Admin-recorded club payment linked to a specific Pathfinder member account.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "linkedEmails": { "type": "array", "description": "Bounded lowercase emails allowed to observe this payment (max 4)." },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["TZS", "USD", "KES", "EUR", "GBP", "CAD", "ZAR"] },
+        "category": { "type": "string", "enum": ["Annual Dues", "Uniform", "Camporee", "Honors & Badges", "Fundraiser", "Other"] },
+        "method": { "type": "string", "enum": ["Cash", "Bank Transfer", "Mobile Money", "Card", "Check"] },
+        "status": { "type": "string", "enum": ["Paid", "Pending", "Partial"] },
+        "receiptNumber": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "paymentDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "recordedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "memberName", "linkedEmails", "amount", "currency", "category", "method", "status", "receiptNumber", "paymentDate", "notes", "recordedByUid", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Club-wide announcement published by an admin leader.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["General", "Urgent", "Event", "Devotional", "Finance"] },
+        "pinned": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "imageData": { "type": "string", "maxLength": 250000 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "pinned", "published", "authorUid", "authorName", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time club chat message within a scoped channel.",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string", "enum": ["general", "parents", "camporee", "leaders"] },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderRole": { "type": "string", "enum": ["Admin", "Pathfinder", "Guardian"] },
+        "text": { "type": "string", "maxLength": 1200 },
+        "imageData": { "type": "string", "maxLength": 250000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["channelId", "senderUid", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "ClubEvent": {
+      "title": "ClubEvent",
+      "description": "Scheduled club event or program displayed on the integrated calendar.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["Camporee", "Meeting", "Service", "Investiture", "Devotion", "Fundraiser"] },
+        "eventDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "startTime": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "visibility": { "type": "string", "enum": ["club"] },
+        "notifyEnabled": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "eventDate", "startTime", "endTime", "location", "visibility", "notifyEnabled", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "EventRsvp": {
+      "title": "EventRsvp",
+      "description": "User RSVP and reminder flag for a scheduled club event.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Going", "Maybe", "Declined"] },
+        "reminderEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "status", "reminderEnabled", "updatedAt"]
+    },
+    "LeaderProfile": {
+      "title": "LeaderProfile",
+      "description": "Directory profile and contact details for a Pathfinder club leader.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "roleTitle": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "officeHours": { "type": "string", "maxLength": 100 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "photoUrl": { "type": "string", "maxLength": 250000 },
+        "orderIndex": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["club"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "roleTitle", "department", "email", "phone", "officeHours", "bio", "photoUrl", "orderIndex", "visibility", "createdAt", "updatedAt"]
+    },
+    "ClubNotification": {
+      "title": "ClubNotification",
+      "description": "Push notification record for club events, programs, and announcements.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "type": { "type": "string", "enum": ["event", "program", "announcement", "payment", "badge"] },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "targetScope": { "type": "string", "enum": ["all", "member"] },
+        "targetEmails": { "type": "array", "description": "Bounded lowercase emails when scoped to a member (max 4)." },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "type", "eventDate", "targetScope", "targetEmails", "createdByUid", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin UID marker document (managed out-of-band, read-only from client).",
+      "type": "object",
+      "properties": {
+        "active": { "type": "boolean" }
+      },
+      "required": ["active"]
+    },
+    "MetaSentinel": {
+      "title": "MetaSentinel",
+      "description": "One-time setup sentinel document ensuring sample data seeding runs at most once.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededByUid", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user account profiles." },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Trusted admin UID registry." },
+    "/members/{memberId}": { "schema": { "$ref": "#/entities/ClubMember" }, "description": "Registered Pathfinder members." },
+    "/members/{memberId}/devotions/{devotionId}": { "schema": { "$ref": "#/entities/DevotionLog" }, "description": "Daily devotion logs per member." },
+    "/members/{memberId}/badges/{badgeId}": { "schema": { "$ref": "#/entities/BadgeRecord" }, "description": "Badge and honor progress per member." },
+    "/members/{memberId}/progress/{stepId}": { "schema": { "$ref": "#/entities/ClassProgress" }, "description": "Class curriculum requirements per member." },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "Payment ledger records per member." },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Club-wide announcements." },
+    "/chatMessages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Real-time club chat messages." },
+    "/events/{eventId}": { "schema": { "$ref": "#/entities/ClubEvent" }, "description": "Upcoming club events and calendar programs." },
+    "/events/{eventId}/rsvps/{userId}": { "schema": { "$ref": "#/entities/EventRsvp" }, "description": "Event RSVPs and reminders." },
+    "/leadership/{leaderId}": { "schema": { "$ref": "#/entities/LeaderProfile" }, "description": "Club leadership contact profiles." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/ClubNotification" }, "description": "Push notification broadcasts." },
+    "/meta/{metaId}": { "schema": { "$ref": "#/entities/MetaSentinel" }, "description": "One-time setup sentinel records." }
+  }
+}

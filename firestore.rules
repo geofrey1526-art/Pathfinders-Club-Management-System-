@@ -1,0 +1,530 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email is string ? request.auth.token.email.lower() : '';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'geofrey1526@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isLinkedEmailList(emails) {
+      return emails is list && emails.size() <= 4 && (emails.size() == 0 || emails[0] is string);
+    }
+
+    function isLinkedToMemberData(memberData) {
+      return isVerified() && (
+        memberData.linkedEmails is list &&
+        userEmailLower() in memberData.linkedEmails
+      );
+    }
+
+    function isLinkedToMember(memberId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/members/$(memberId)) &&
+        isLinkedToMemberData(get(/databases/$(database)/documents/members/$(memberId)).data);
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (called on both create and update)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'phone', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['member', 'guardian']
+        && data.notificationsEnabled is bool
+        && isValidOptionalString(data, 'photoURL', 500)
+        && isValidOptionalString(data, 'phone', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClubMember(data) {
+      return data.keys().hasAll(['fullName', 'classLevel', 'unitName', 'guardianName', 'linkedEmails', 'active', 'joinedDate', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['fullName', 'classLevel', 'unitName', 'dateOfBirth', 'guardianName', 'guardianPhone', 'guardianEmail', 'pathfinderEmail', 'linkedEmails', 'active', 'joinedDate', 'emergencyNotes', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && data.classLevel in ['Friend', 'Companion', 'Explorer', 'Ranger', 'Voyager', 'Guide']
+        && data.unitName is string && data.unitName.size() >= 1 && data.unitName.size() <= 60
+        && data.guardianName is string && data.guardianName.size() >= 1 && data.guardianName.size() <= 100
+        && isLinkedEmailList(data.linkedEmails)
+        && data.active is bool
+        && data.joinedDate is string && data.joinedDate.size() <= 20
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && isValidOptionalString(data, 'dateOfBirth', 20)
+        && isValidOptionalString(data, 'guardianPhone', 40)
+        && isValidOptionalString(data, 'guardianEmail', 160)
+        && isValidOptionalString(data, 'pathfinderEmail', 160)
+        && isValidOptionalString(data, 'emergencyNotes', 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDevotionLog(data, memberId) {
+      return data.keys().hasAll(['memberId', 'devotionDate', 'scripture', 'reflection', 'completed', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'devotionDate', 'scripture', 'reflection', 'completed', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.memberId is string && data.memberId == memberId && isValidId(data.memberId)
+        && isDateString(data.devotionDate)
+        && data.scripture is string && data.scripture.size() >= 2 && data.scripture.size() <= 120
+        && data.reflection is string && data.reflection.size() >= 2 && data.reflection.size() <= 1000
+        && data.completed is bool
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBadgeRecord(data, memberId) {
+      return data.keys().hasAll(['memberId', 'badgeName', 'category', 'status', 'requirementsDone', 'requirementsTotal', 'notes', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'badgeName', 'category', 'status', 'requirementsDone', 'requirementsTotal', 'notes', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.memberId is string && data.memberId == memberId && isValidId(data.memberId)
+        && data.badgeName is string && data.badgeName.size() >= 2 && data.badgeName.size() <= 80
+        && data.category in ['Nature', 'Outdoor Industries', 'Vocational', 'Spiritual Growth', 'Arts & Crafts', 'Health & Science', 'Household Arts', 'Recreation']
+        && data.status in ['Not Started', 'In Progress', 'Under Review', 'Earned']
+        && data.requirementsDone is number && data.requirementsDone >= 0 && data.requirementsDone <= 50
+        && data.requirementsTotal is number && data.requirementsTotal >= 1 && data.requirementsTotal <= 50
+        && data.requirementsDone <= data.requirementsTotal
+        && data.notes is string && data.notes.size() <= 600
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassProgress(data, memberId) {
+      return data.keys().hasAll(['memberId', 'classLevel', 'trackName', 'requirementTitle', 'completed', 'verifiedByAdmin', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'classLevel', 'trackName', 'requirementTitle', 'completed', 'verifiedByAdmin', 'notes', 'createdAt', 'updatedAt'])
+        && data.memberId is string && data.memberId == memberId && isValidId(data.memberId)
+        && data.classLevel in ['Friend', 'Companion', 'Explorer', 'Ranger', 'Voyager', 'Guide']
+        && data.trackName in ['Personal Growth', 'Spiritual Discovery', 'Serving Others', 'Making Friends', 'Health & Fitness', 'Nature Study', 'Outdoor Living']
+        && data.requirementTitle is string && data.requirementTitle.size() >= 2 && data.requirementTitle.size() <= 140
+        && data.completed is bool
+        && data.verifiedByAdmin is bool
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.keys().hasAll(['memberId', 'memberName', 'linkedEmails', 'amount', 'currency', 'category', 'method', 'status', 'receiptNumber', 'paymentDate', 'notes', 'recordedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'memberName', 'linkedEmails', 'amount', 'currency', 'category', 'method', 'status', 'receiptNumber', 'paymentDate', 'notes', 'recordedByUid', 'createdAt', 'updatedAt'])
+        && data.memberId is string && isValidId(data.memberId)
+        && data.memberName is string && data.memberName.size() >= 2 && data.memberName.size() <= 100
+        && isLinkedEmailList(data.linkedEmails)
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && data.currency in ['TZS', 'USD', 'KES', 'EUR', 'GBP', 'CAD', 'ZAR']
+        && data.category in ['Annual Dues', 'Uniform', 'Camporee', 'Honors & Badges', 'Fundraiser', 'Other']
+        && data.method in ['Cash', 'Bank Transfer', 'Mobile Money', 'Card', 'Check']
+        && data.status in ['Paid', 'Pending', 'Partial']
+        && data.receiptNumber is string && data.receiptNumber.size() >= 2 && data.receiptNumber.size() <= 40
+        && isDateString(data.paymentDate)
+        && data.notes is string && data.notes.size() <= 400
+        && data.recordedByUid is string && isValidId(data.recordedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'category', 'pinned', 'published', 'authorUid', 'authorName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'body', 'category', 'pinned', 'published', 'imageData', 'authorUid', 'authorName', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 2000
+        && data.category in ['General', 'Urgent', 'Event', 'Devotional', 'Finance']
+        && data.pinned is bool
+        && data.published is bool
+        && isValidOptionalString(data, 'imageData', 250000)
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['channelId', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['channelId', 'senderUid', 'senderName', 'senderRole', 'text', 'imageData', 'createdAt'])
+        && data.channelId in ['general', 'parents', 'camporee', 'leaders']
+        && data.senderUid is string && data.senderUid == request.auth.uid && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderRole in ['Admin', 'Pathfinder', 'Guardian']
+        && data.text is string && data.text.size() <= 1200
+        && isValidOptionalString(data, 'imageData', 250000)
+        && (data.text.size() >= 1 || (('imageData' in data) && data.imageData.size() >= 10))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidClubEvent(data) {
+      return data.keys().hasAll(['title', 'description', 'category', 'eventDate', 'startTime', 'endTime', 'location', 'visibility', 'notifyEnabled', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'category', 'eventDate', 'startTime', 'endTime', 'location', 'visibility', 'notifyEnabled', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 1200
+        && data.category in ['Camporee', 'Meeting', 'Service', 'Investiture', 'Devotion', 'Fundraiser']
+        && isDateString(data.eventDate)
+        && data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 10
+        && data.endTime is string && data.endTime.size() <= 10
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 160
+        && data.visibility == 'club'
+        && data.notifyEnabled is bool
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEventRsvp(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'status', 'reminderEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'status', 'reminderEnabled', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.status in ['Going', 'Maybe', 'Declined']
+        && data.reminderEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderProfile(data) {
+      return data.keys().hasAll(['fullName', 'roleTitle', 'department', 'email', 'phone', 'officeHours', 'bio', 'photoUrl', 'orderIndex', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['fullName', 'roleTitle', 'department', 'email', 'phone', 'officeHours', 'bio', 'photoUrl', 'orderIndex', 'visibility', 'createdAt', 'updatedAt'])
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 100
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
+        && data.email is string && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 40
+        && data.officeHours is string && data.officeHours.size() <= 100
+        && data.bio is string && data.bio.size() <= 600
+        && data.photoUrl is string && data.photoUrl.size() <= 250000
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 200
+        && data.visibility == 'club'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'body', 'type', 'eventDate', 'targetScope', 'targetEmails', 'createdByUid', 'createdAt'])
+        && data.keys().hasOnly(['title', 'body', 'type', 'eventDate', 'targetScope', 'targetEmails', 'createdByUid', 'createdAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 500
+        && data.type in ['event', 'program', 'announcement', 'payment', 'badge']
+        && data.eventDate is string && data.eventDate.size() <= 20
+        && data.targetScope in ['all', 'member']
+        && isLinkedEmailList(data.targetEmails)
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMetaSentinel(data) {
+      return data.keys().hasAll(['seeded', 'seededByUid', 'seededAt'])
+        && data.keys().hasOnly(['seeded', 'seededByUid', 'seededAt'])
+        && data.seeded is bool
+        && data.seededByUid is string && data.seededByUid == request.auth.uid && isValidId(data.seededByUid)
+        && data.seededAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'phone', 'notificationsEnabled', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (isAdmin() || isLinkedToMemberData(existing()));
+      allow list: if isAdmin() || (isVerified() && userEmailLower() in existing().linkedEmails);
+      allow create: if isValidId(memberId)
+        && isAdmin()
+        && isValidClubMember(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId)
+        && isValidClubMember(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'classLevel', 'unitName', 'dateOfBirth', 'guardianName', 'guardianPhone', 'guardianEmail', 'pathfinderEmail', 'linkedEmails', 'active', 'joinedDate', 'emergencyNotes', 'updatedAt']);
+      allow delete: if isValidId(memberId) && isAdmin();
+
+      match /devotions/{devotionId} {
+        allow get: if isValidId(memberId) && isValidId(devotionId) && (isAdmin() || isLinkedToMember(memberId));
+        allow list: if isValidId(memberId) && (isAdmin() || isLinkedToMember(memberId));
+        allow create: if isValidId(memberId) && isValidId(devotionId)
+          && isVerified()
+          && isValidDevotionLog(incoming(), memberId)
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || isLinkedToMember(memberId));
+        allow update: if isValidId(memberId) && isValidId(devotionId)
+          && isVerified()
+          && isValidDevotionLog(incoming(), memberId)
+          && incoming().memberId == existing().memberId
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isLinkedToMember(memberId) && incoming().diff(existing()).affectedKeys().hasOnly(['devotionDate', 'scripture', 'reflection', 'completed', 'updatedAt']))
+          );
+        allow delete: if isValidId(memberId) && isValidId(devotionId) && (isAdmin() || (isLinkedToMember(memberId) && existing().authorUid == request.auth.uid));
+      }
+
+      match /badges/{badgeId} {
+        allow get: if isValidId(memberId) && isValidId(badgeId) && (isAdmin() || isLinkedToMember(memberId));
+        allow list: if isValidId(memberId) && (isAdmin() || isLinkedToMember(memberId));
+        allow create: if isValidId(memberId) && isValidId(badgeId)
+          && isAdmin()
+          && isValidBadgeRecord(incoming(), memberId)
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(memberId) && isValidId(badgeId)
+          && isVerified()
+          && isValidBadgeRecord(incoming(), memberId)
+          && incoming().memberId == existing().memberId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              isLinkedToMember(memberId) &&
+              incoming().status in ['In Progress', 'Under Review'] &&
+              existing().status != 'Earned' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'requirementsDone', 'updatedByUid', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(memberId) && isValidId(badgeId) && isAdmin();
+      }
+
+      match /progress/{stepId} {
+        allow get: if isValidId(memberId) && isValidId(stepId) && (isAdmin() || isLinkedToMember(memberId));
+        allow list: if isValidId(memberId) && (isAdmin() || isLinkedToMember(memberId));
+        allow create: if isValidId(memberId) && isValidId(stepId)
+          && isAdmin()
+          && isValidClassProgress(incoming(), memberId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(memberId) && isValidId(stepId)
+          && isVerified()
+          && isValidClassProgress(incoming(), memberId)
+          && incoming().memberId == existing().memberId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              isLinkedToMember(memberId) &&
+              incoming().verifiedByAdmin == existing().verifiedByAdmin &&
+              existing().verifiedByAdmin == false &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'notes', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(memberId) && isValidId(stepId) && isAdmin();
+      }
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isVerified() && userEmailLower() in existing().linkedEmails));
+      allow list: if isAdmin() || (isVerified() && userEmailLower() in existing().linkedEmails);
+      allow create: if isValidId(paymentId)
+        && isAdmin()
+        && isValidPaymentRecord(incoming())
+        && exists(/databases/$(database)/documents/members/$(incoming().memberId))
+        && incoming().recordedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(paymentId)
+        && isAdmin()
+        && isValidPaymentRecord(incoming())
+        && incoming().memberId == existing().memberId
+        && incoming().recordedByUid == existing().recordedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['memberName', 'linkedEmails', 'amount', 'currency', 'category', 'method', 'status', 'receiptNumber', 'paymentDate', 'notes', 'updatedAt']);
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (isAdmin() || (isVerified() && existing().published == true));
+      allow list: if isAdmin() || (isVerified() && existing().published == true);
+      allow create: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'pinned', 'published', 'imageData', 'authorName', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    match /chatMessages/{messageId} {
+      allow get: if isValidId(messageId) && (isAdmin() || (isVerified() && existing().channelId in ['general', 'parents', 'camporee']));
+      allow list: if isAdmin() || (isVerified() && existing().channelId in ['general', 'parents', 'camporee']);
+      allow create: if isValidId(messageId)
+        && isVerified()
+        && isValidChatMessage(incoming())
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().channelId in ['general', 'parents', 'camporee'] && incoming().senderRole in ['Pathfinder', 'Guardian'])
+        );
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (isAdmin() || (isVerified() && existing().senderUid == request.auth.uid));
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (isAdmin() || (isVerified() && existing().visibility == 'club'));
+      allow list: if isAdmin() || (isVerified() && existing().visibility == 'club');
+      allow create: if isValidId(eventId)
+        && isAdmin()
+        && isValidClubEvent(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidClubEvent(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'eventDate', 'startTime', 'endTime', 'location', 'visibility', 'notifyEnabled', 'updatedAt']);
+      allow delete: if isValidId(eventId) && isAdmin();
+
+      match /rsvps/{userId} {
+        allow get: if isValidId(eventId) && isValidId(userId) && (isAdmin() || isOwner(userId));
+        allow list: if isValidId(eventId) && (isAdmin() || (isVerified() && existing().uid == request.auth.uid));
+        allow create: if isValidId(eventId) && isValidId(userId)
+          && isVerified()
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/events/$(eventId))
+          && isValidEventRsvp(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(eventId) && isValidId(userId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidEventRsvp(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'status', 'reminderEnabled', 'updatedAt']);
+        allow delete: if isValidId(eventId) && isValidId(userId) && (isAdmin() || isOwner(userId));
+      }
+    }
+
+    match /leadership/{leaderId} {
+      allow get: if isValidId(leaderId) && (isAdmin() || (isVerified() && existing().visibility == 'club'));
+      allow list: if isAdmin() || (isVerified() && existing().visibility == 'club');
+      allow create: if isValidId(leaderId)
+        && isAdmin()
+        && isValidLeaderProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(leaderId)
+        && isAdmin()
+        && isValidLeaderProfile(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'roleTitle', 'department', 'email', 'phone', 'officeHours', 'bio', 'photoUrl', 'orderIndex', 'visibility', 'updatedAt']);
+      allow delete: if isValidId(leaderId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (
+        isAdmin() ||
+        (isVerified() && (existing().targetScope == 'all' || userEmailLower() in existing().targetEmails))
+      );
+      allow list: if isAdmin() || (
+        isVerified() && (existing().targetScope == 'all' || userEmailLower() in existing().targetEmails)
+      );
+      allow create: if isValidId(notificationId)
+        && isAdmin()
+        && isValidNotification(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    match /meta/{metaId} {
+      allow get: if isValidId(metaId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(metaId)
+        && isAdmin()
+        && isValidMetaSentinel(incoming())
+        && incoming().seededAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

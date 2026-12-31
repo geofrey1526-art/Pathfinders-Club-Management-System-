@@ -1,0 +1,6 @@
+{
+  "name": "Pathfinders Club Management System",
+  "description": "Cross-platform Pathfinders club management portal for member registration, class progress, daily devotions, badge development, guardian-linked accounts, payments, announcements, real-time chat, calendar events, leadership contacts, and push notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
